@@ -1,0 +1,119 @@
+@{
+    ViewData["Title"] = "Manage Reports";
+    var videoReports = ViewBag.VideoReports as List<VideoUpload.Models.VideoReport> ?? new List<VideoUpload.Models.VideoReport>();
+    var commentReports = ViewBag.CommentReports as List<VideoUpload.Models.CommentReport> ?? new List<VideoUpload.Models.CommentReport>();
+}
+
+<div class="mb-4">
+    <h2><i class="fas fa-flag text-danger"></i> Manage Reports</h2>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-video"></i> Video Reports (@videoReports.Count)</h5>
+            </div>
+            <div class="card-body">
+                @if (videoReports.Any())
+                {
+                    <div class="list-group">
+                        @foreach (var report in videoReports)
+                        {
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1">@report.Video.Title</h6>
+                                        <p class="mb-1 small text-muted">Reported by: @(report.Reporter.DisplayName ?? report.Reporter.UserName)</p>
+                                        <p class="mb-1"><strong>Reason:</strong> @report.Reason</p>
+                                        @if (!string.IsNullOrEmpty(report.Description))
+                                        {
+                                            <p class="mb-1 small">@report.Description</p>
+                                        }
+                                        <small class="text-muted">@report.ReportedAt.ToString("MMM dd, yyyy HH:mm")</small>
+                                    </div>
+                                </div>
+                                <div class="mt-2 d-flex gap-2">
+                                    <form asp-action="ResolveReport" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@report.Id" />
+                                        <input type="hidden" name="type" value="video" />
+                                        <input type="hidden" name="actionTaken" value="true" />
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this video?')">
+                                            <i class="fas fa-trash"></i> Delete Video
+                                        </button>
+                                    </form>
+                                    <form asp-action="ResolveReport" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@report.Id" />
+                                        <input type="hidden" name="type" value="video" />
+                                        <input type="hidden" name="actionTaken" value="false" />
+                                        <button type="submit" class="btn btn-sm btn-secondary">
+                                            <i class="fas fa-times"></i> Dismiss
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted text-center py-3">No pending video reports.</p>
+                }
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-comment"></i> Comment Reports (@commentReports.Count)</h5>
+            </div>
+            <div class="card-body">
+                @if (commentReports.Any())
+                {
+                    <div class="list-group">
+                        @foreach (var report in commentReports)
+                        {
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <p class="mb-1">@report.Comment.Content</p>
+                                        <p class="mb-1 small text-muted">Reported by: @(report.Reporter.DisplayName ?? report.Reporter.UserName)</p>
+                                        <p class="mb-1"><strong>Reason:</strong> @report.Reason</p>
+                                        @if (!string.IsNullOrEmpty(report.Description))
+                                        {
+                                            <p class="mb-1 small">@report.Description</p>
+                                        }
+                                        <small class="text-muted">@report.ReportedAt.ToString("MMM dd, yyyy HH:mm")</small>
+                                    </div>
+                                </div>
+                                <div class="mt-2 d-flex gap-2">
+                                    <form asp-action="ResolveReport" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@report.Id" />
+                                        <input type="hidden" name="type" value="comment" />
+                                        <input type="hidden" name="actionTaken" value="true" />
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this comment?')">
+                                            <i class="fas fa-trash"></i> Delete Comment
+                                        </button>
+                                    </form>
+                                    <form asp-action="ResolveReport" method="post" class="d-inline">
+                                        <input type="hidden" name="id" value="@report.Id" />
+                                        <input type="hidden" name="type" value="comment" />
+                                        <input type="hidden" name="actionTaken" value="false" />
+                                        <button type="submit" class="btn btn-sm btn-secondary">
+                                            <i class="fas fa-times"></i> Dismiss
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted text-center py-3">No pending comment reports.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>

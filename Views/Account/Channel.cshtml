@@ -1,0 +1,132 @@
+@model VideoUpload.Models.ApplicationUser
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject UserManager<ApplicationUser> UserManager
+@inject VideoUpload.Data.ApplicationDbContext DbContext
+
+@{
+    ViewData["Title"] = Model.ChannelName ?? Model.UserName;
+    var currentUser = await UserManager.GetUserAsync(User);
+    var isOwnChannel = currentUser != null && currentUser.Id == Model.Id;
+    var isSubscribed = false;
+    if (currentUser != null && !isOwnChannel)
+    {
+        isSubscribed = await DbContext.Subscriptions.AnyAsync(s => s.SubscriberId == currentUser.Id && s.ChannelId == Model.Id);
+    }
+    var videos = await DbContext.Videos
+        .Where(v => v.UserId == Model.Id && (isOwnChannel || v.Privacy == VideoUpload.Models.PrivacyStatus.Public))
+        .OrderByDescending(v => v.CreatedAt)
+        .ToListAsync();
+    var subscriberCount = await DbContext.Subscriptions.CountAsync(s => s.ChannelId == Model.Id);
+}
+
+<div class="channel-header-section mb-4">
+    <div class="d-flex align-items-center gap-4 flex-wrap">
+        <div class="channel-avatar" style="width: 100px; height: 100px; font-size: 2.5rem;">
+            @if (!string.IsNullOrEmpty(Model.ProfilePicture))
+            {
+                <img src="@Model.ProfilePicture" alt="@Model.ChannelName" class="w-100 h-100 rounded-circle">
+            }
+            else
+            {
+                @((Model.ChannelName ?? Model.UserName).Substring(0, 1).ToUpper())
+            }
+        </div>
+        <div class="flex-grow-1">
+            <h2 class="mb-2">@(Model.ChannelName ?? Model.UserName)</h2>
+            <p class="text-muted mb-2">@Model.ChannelDescription</p>
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <span class="text-muted"><strong>@subscriberCount</strong> subscribers</span>
+                <span class="text-muted"><strong>@videos.Count</strong> videos</span>
+                @if (!isOwnChannel && currentUser != null)
+                {
+                    <button id="subscribeBtn" class="btn @(isSubscribed ? "btn-danger" : "btn-primary") btn-subscribe" data-channel-id="@Model.Id" data-subscribed="@isSubscribed">
+                        @if (isSubscribed)
+                        {
+                            <i class="fas fa-bell"></i> <text>Subscribed</text>
+                        }
+                        else
+                        {
+                            <i class="fas fa-bell-slash"></i> <text>Subscribe</text>
+                        }
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mb-3">
+    <h4><i class="fas fa-video"></i> Videos</h4>
+</div>
+
+@if (videos.Any())
+{
+    <div class="video-grid">
+        @foreach (var video in videos)
+        {
+            <a asp-controller="Video" asp-action="Watch" asp-route-id="@video.Id" class="video-card">
+                <div class="video-thumbnail">
+                    @if (!string.IsNullOrEmpty(video.ThumbnailPath))
+                    {
+                        <img src="@video.ThumbnailPath" alt="@video.Title">
+                    }
+                    else
+                    {
+                        <div class="bg-dark d-flex align-items-center justify-content-center h-100">
+                            <i class="fas fa-video fa-3x text-white"></i>
+                        </div>
+                    }
+                    <div class="play-icon">
+                        <i class="fas fa-play-circle"></i>
+                    </div>
+                </div>
+                <div class="video-info">
+                    <div class="video-title">@video.Title</div>
+                    <div class="video-meta">
+                        <span><i class="fas fa-eye"></i> @video.ViewCount views</span>
+                        <span><i class="far fa-clock"></i> @video.CreatedAt.ToString("MMM dd, yyyy")</span>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}
+else
+{
+    <div class="text-center py-5">
+        <i class="fas fa-video fa-5x text-muted mb-3"></i>
+        <h4 class="text-muted">No videos available</h4>
+        @if (isOwnChannel)
+        {
+            <a asp-controller="Video" asp-action="Upload" class="btn btn-primary mt-3">
+                <i class="fas fa-upload"></i> Upload Your First Video
+            </a>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            $('#subscribeBtn').click(function() {
+                var channelId = $(this).data('channel-id');
+                var isSubscribed = $(this).data('subscribed');
+                
+                if (isSubscribed) {
+                    $.post('@Url.Action("Unsubscribe", "Subscription")', { channelId: channelId }, function(data) {
+                        if (data.success) {
+                            $('#subscribeBtn').html('<i class="fas fa-bell-slash"></i> Subscribe').data('subscribed', false).removeClass('btn-danger').addClass('btn-primary');
+                        }
+                    });
+                } else {
+                    $.post('@Url.Action("Subscribe", "Subscription")', { channelId: channelId }, function(data) {
+                        if (data.success) {
+                            $('#subscribeBtn').html('<i class="fas fa-bell"></i> Subscribed').data('subscribed', true).removeClass('btn-primary').addClass('btn-danger');
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+}

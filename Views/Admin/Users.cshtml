@@ -1,0 +1,73 @@
+@model List<VideoUpload.Models.ApplicationUser>
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<VideoUpload.Models.ApplicationUser> UserManager
+
+@{
+    ViewData["Title"] = "Manage Users";
+}
+
+<div class="mb-4">
+    <h2><i class="fas fa-users text-danger"></i> Manage Users</h2>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Display Name</th>
+                        <th>Channel Name</th>
+                        <th>Created</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model)
+                    {
+                        var isLocked = await UserManager.IsLockedOutAsync(user);
+                        
+                        <tr>
+                            <td>@user.Email</td>
+                            <td>@user.DisplayName</td>
+                            <td>@user.ChannelName</td>
+                            <td>@user.CreatedAt.ToString("MMM dd, yyyy")</td>
+                            <td>
+                                @if (isLocked)
+                                {
+                                    <span class="badge bg-danger">Blocked</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Active</span>
+                                }
+                            </td>
+                            <td>
+                                @if (isLocked)
+                                {
+                                    <form asp-action="UnblockUser" method="post" class="d-inline">
+                                        <input type="hidden" name="userId" value="@user.Id" />
+                                        <button type="submit" class="btn btn-sm btn-success">
+                                            <i class="fas fa-unlock"></i> Unblock
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="BlockUser" method="post" class="d-inline">
+                                        <input type="hidden" name="userId" value="@user.Id" />
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?')">
+                                            <i class="fas fa-ban"></i> Block
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

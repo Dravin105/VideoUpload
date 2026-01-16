@@ -1,0 +1,84 @@
+@model VideoUpload.Controllers.VideoUploadViewModel
+
+@{
+    ViewData["Title"] = "Upload Video";
+}
+
+<div class="form-container">
+    <h2 class="mb-4"><i class="fas fa-upload text-danger"></i> Upload Video</h2>
+    
+    <form asp-action="Upload" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+        
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label fw-bold">Title <span class="text-danger">*</span></label>
+            <input asp-for="Title" class="form-control" placeholder="Enter video title" />
+            <span asp-validation-for="Title" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Description" class="form-label fw-bold">Description</label>
+            <textarea asp-for="Description" class="form-control" rows="5" placeholder="Tell viewers about your video"></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="VideoFile" class="form-label fw-bold">Video File <span class="text-danger">*</span></label>
+            <input asp-for="VideoFile" type="file" class="form-control" accept="video/*" />
+            <small class="form-text text-muted">
+                <i class="fas fa-info-circle"></i> Max size: 1GB. Supported: MP4, AVI, MOV, WMV, FLV, WEBM
+            </small>
+            <span asp-validation-for="VideoFile" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="ThumbnailFile" class="form-label fw-bold">Thumbnail Image</label>
+            <input asp-for="ThumbnailFile" type="file" class="form-control" accept="image/*" />
+            <small class="form-text text-muted">
+                <i class="fas fa-info-circle"></i> Optional. Max size: 5MB. Supported: JPG, PNG, GIF
+            </small>
+            <span asp-validation-for="ThumbnailFile" class="text-danger"></span>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label asp-for="Category" class="form-label fw-bold">Category</label>
+                <select asp-for="Category" class="form-select">
+                    <option value="General">General</option>
+                    <option value="Music">Music</option>
+                    <option value="Gaming">Gaming</option>
+                    <option value="Education">Education</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Sports">Sports</option>
+                    <option value="Technology">Technology</option>
+                    <option value="News">News</option>
+                    <option value="Comedy">Comedy</option>
+                </select>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label asp-for="Privacy" class="form-label fw-bold">Privacy</label>
+                <select asp-for="Privacy" asp-items="Html.GetEnumSelectList<VideoUpload.Models.PrivacyStatus>()" class="form-select"></select>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Tags" class="form-label fw-bold">Tags</label>
+            <input asp-for="Tags" class="form-control" placeholder="tag1, tag2, tag3" />
+            <small class="form-text text-muted">Separate tags with commas</small>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fas fa-upload"></i> Upload Video
+            </button>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary btn-lg">
+                <i class="fas fa-times"></i> Cancel
+            </a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

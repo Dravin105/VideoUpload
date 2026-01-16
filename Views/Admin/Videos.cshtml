@@ -1,0 +1,53 @@
+@model List<VideoUpload.Models.Video>
+
+@{
+    ViewData["Title"] = "Manage Videos";
+}
+
+<div class="mb-4">
+    <h2><i class="fas fa-video text-danger"></i> Manage Videos</h2>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Channel</th>
+                        <th>Views</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var video in Model)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-controller="Video" asp-action="Watch" asp-route-id="@video.Id" class="text-decoration-none">
+                                    @video.Title
+                                </a>
+                            </td>
+                            <td>@(video.User.DisplayName ?? video.User.UserName)</td>
+                            <td>@video.ViewCount.ToString("N0")</td>
+                            <td>@video.CreatedAt.ToString("MMM dd, yyyy")</td>
+                            <td>
+                                <a asp-controller="Video" asp-action="Watch" asp-route-id="@video.Id" class="btn btn-sm btn-info">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <form asp-action="DeleteVideo" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@video.Id" />
+                                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?')">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,362 @@
+@model VideoUpload.Models.Video
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject UserManager<VideoUpload.Models.ApplicationUser> UserManager
+@inject VideoUpload.Data.ApplicationDbContext DbContext
+
+@{
+    ViewData["Title"] = Model.Title;
+    var currentUser = await UserManager.GetUserAsync(User);
+    var userLike = ViewBag.UserLike as VideoUpload.Models.VideoLike;
+    var isSubscribed = ViewBag.IsSubscribed as bool? ?? false;
+    var relatedVideos = await DbContext.Videos
+        .Where(v => v.Category == Model.Category && v.Id != Model.Id && v.Privacy == VideoUpload.Models.PrivacyStatus.Public)
+        .OrderByDescending(v => v.ViewCount)
+        .Take(10)
+        .Include(v => v.User)
+        .ToListAsync();
+    var subscriberCount = await DbContext.Subscriptions.CountAsync(s => s.ChannelId == Model.UserId);
+}
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Video Player -->
+        <div class="video-player-container">
+            <video controls class="w-100" style="max-height: 70vh; background: #000;">
+                <source src="@Model.VideoPath" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+        
+        <!-- Video Title and Actions -->
+        <div class="video-title-section">
+            <h1>@Model.Title</h1>
+            <div class="d-flex justify-content-between align-items-center flex-wrap">
+                <div class="video-meta mb-2 mb-md-0">
+                    <span class="me-3"><i class="fas fa-eye"></i> @Model.ViewCount views</span>
+                    <span><i class="far fa-clock"></i> @Model.CreatedAt.ToString("MMM dd, yyyy")</span>
+                </div>
+                <div class="video-actions">
+                    <button id="likeBtn" class="btn btn-like @(userLike != null && userLike.IsLike ? "active" : "")" data-video-id="@Model.Id" data-is-like="true">
+                        <i class="fas fa-thumbs-up"></i> <span id="likeCount">@Model.LikeCount</span>
+                    </button>
+                    <button id="dislikeBtn" class="btn btn-dislike @(userLike != null && !userLike.IsLike ? "active" : "")" data-video-id="@Model.Id" data-is-like="false">
+                        <i class="fas fa-thumbs-down"></i> <span id="dislikeCount">@Model.DislikeCount</span>
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="shareVideo()">
+                        <i class="fas fa-share"></i> Share
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Channel Info -->
+        <div class="channel-info-card">
+            <div class="channel-header">
+                <div class="channel-avatar">
+                    @if (!string.IsNullOrEmpty(Model.User.ProfilePicture))
+                    {
+                        <img src="@Model.User.ProfilePicture" alt="@Model.User.DisplayName" class="w-100 h-100 rounded-circle">
+                    }
+                    else
+                    {
+                        @((Model.User.DisplayName ?? Model.User.UserName).Substring(0, 1).ToUpper())
+                    }
+                </div>
+                <div class="channel-details flex-grow-1">
+                    <h3>
+                        <a asp-controller="Account" asp-action="Channel" asp-route-userId="@Model.UserId" class="text-decoration-none text-dark">
+                            @(Model.User.DisplayName ?? Model.User.UserName)
+                        </a>
+                    </h3>
+                    <div class="channel-subscribers">
+                        <span id="subscriberCount">@subscriberCount</span> subscribers
+                    </div>
+                </div>
+                @if (currentUser != null && currentUser.Id != Model.UserId)
+                {
+                    <button id="subscribeBtn" class="btn @(isSubscribed ? "btn-danger" : "btn-primary") btn-subscribe" data-channel-id="@Model.UserId" data-subscribed="@isSubscribed">
+                        @if (isSubscribed)
+                        {
+                            <i class="fas fa-bell"></i> <text>Subscribed</text>
+                        }
+                        else
+                        {
+                            <i class="fas fa-bell-slash"></i> <text>Subscribe</text>
+                        }
+                    </button>
+                }
+                @if (currentUser != null && currentUser.Id == Model.UserId)
+                {
+                    <a asp-controller="Video" asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                }
+            </div>
+        </div>
+
+        <!-- Video Description -->
+        <div class="video-description">
+            <div class="mb-3">
+                @if (!string.IsNullOrEmpty(Model.Description))
+                {
+                    <pre>@Model.Description</pre>
+                }
+                else
+                {
+                    <p class="text-muted">No description available.</p>
+                }
+            </div>
+            @if (!string.IsNullOrEmpty(Model.Tags))
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var tag in Model.Tags.Split(','))
+                    {
+                        <span class="badge bg-secondary">#@tag.Trim()</span>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Comments Section -->
+        <div class="comments-section">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="mb-0">
+                    <i class="fas fa-comments"></i> Comments (@Model.CommentCount)
+                </h5>
+            </div>
+            
+            @if (currentUser != null)
+            {
+                <div class="mb-4">
+                    <div class="d-flex gap-2">
+                        <div class="comment-avatar">
+                            @((currentUser.DisplayName ?? currentUser.UserName).Substring(0, 1).ToUpper())
+                        </div>
+                        <div class="flex-grow-1">
+                            <textarea id="commentText" class="form-control" rows="2" placeholder="Add a public comment..."></textarea>
+                            <div class="d-flex justify-content-end mt-2">
+                                <button id="addCommentBtn" class="btn btn-primary" data-video-id="@Model.Id">
+                                    <i class="fas fa-paper-plane"></i> Comment
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> Please <a asp-controller="Account" asp-action="Login" class="alert-link">login</a> to comment.
+                </div>
+            }
+
+            <div id="commentsSection">
+                @foreach (var comment in Model.Comments.Where(c => c.ParentCommentId == null).OrderByDescending(c => c.IsPinned).ThenByDescending(c => c.CreatedAt))
+                {
+                    <div class="comment-item" data-comment-id="@comment.Id">
+                        <div class="comment-header">
+                            <div class="comment-avatar">
+                                @((comment.User.DisplayName ?? comment.User.UserName).Substring(0, 1).ToUpper())
+                            </div>
+                            <div class="flex-grow-1">
+                                <span class="comment-author">@(comment.User.DisplayName ?? comment.User.UserName)</span>
+                                @if (comment.IsPinned)
+                                {
+                                    <span class="badge bg-info ms-2"><i class="fas fa-thumbtack"></i> Pinned</span>
+                                }
+                                <span class="comment-time">@comment.CreatedAt.ToString("MMM dd, yyyy")</span>
+                            </div>
+                        </div>
+                        <div class="comment-content">@comment.Content</div>
+                        <div class="comment-actions">
+                            <button class="comment-action-btn like-comment" data-comment-id="@comment.Id">
+                                <i class="fas fa-thumbs-up"></i> <span>@comment.LikeCount</span>
+                            </button>
+                            @if (currentUser != null)
+                            {
+                                <button class="comment-action-btn reply-comment" data-comment-id="@comment.Id">Reply</button>
+                                @if (comment.UserId == currentUser.Id || Model.UserId == currentUser.Id)
+                                {
+                                    <button class="comment-action-btn edit-comment" data-comment-id="@comment.Id">Edit</button>
+                                    <button class="comment-action-btn delete-comment text-danger" data-comment-id="@comment.Id">Delete</button>
+                                }
+                                @if (Model.UserId == currentUser.Id)
+                                {
+                                    <button class="comment-action-btn pin-comment" data-comment-id="@comment.Id">
+                                        @(comment.IsPinned ? "Unpin" : "Pin")
+                                    </button>
+                                }
+                            }
+                        </div>
+                        
+                        @* Replies *@
+                        @foreach (var reply in comment.Replies.OrderBy(r => r.CreatedAt))
+                        {
+                            <div class="comment-reply" data-comment-id="@reply.Id">
+                                <div class="comment-header">
+                                    <div class="comment-avatar" style="width: 32px; height: 32px; font-size: 0.8rem;">
+                                        @((reply.User.DisplayName ?? reply.User.UserName).Substring(0, 1).ToUpper())
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <span class="comment-author">@(reply.User.DisplayName ?? reply.User.UserName)</span>
+                                        <span class="comment-time">@reply.CreatedAt.ToString("MMM dd, yyyy")</span>
+                                    </div>
+                                </div>
+                                <div class="comment-content">@reply.Content</div>
+                                <div class="comment-actions">
+                                    <button class="comment-action-btn like-comment" data-comment-id="@reply.Id">
+                                        <i class="fas fa-thumbs-up"></i> <span>@reply.LikeCount</span>
+                                    </button>
+                                    @if (currentUser != null && (reply.UserId == currentUser.Id || Model.UserId == currentUser.Id))
+                                    {
+                                        <button class="comment-action-btn delete-comment text-danger" data-comment-id="@reply.Id">Delete</button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar - Related Videos -->
+    <div class="col-lg-4">
+        <h5 class="mb-3"><i class="fas fa-list"></i> Related Videos</h5>
+        @if (relatedVideos.Any())
+        {
+            @foreach (var video in relatedVideos)
+            {
+                <a asp-controller="Video" asp-action="Watch" asp-route-id="@video.Id" class="related-video-item">
+                    <img src="@(video.ThumbnailPath ?? "/images/placeholder.jpg")" alt="@video.Title" class="related-video-thumb" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'168\' height=\'94\'%3E%3Crect fill=\'%23ddd\' width=\'168\' height=\'94\'/%3E%3Ctext fill=\'%23999\' x=\'50%25\' y=\'50%25\' text-anchor=\'middle\' dy=\'.3em\'%3ENo Image%3C/text%3E%3C/svg%3E'">
+                    <div class="related-video-info">
+                        <div class="related-video-title">@video.Title</div>
+                        <div class="related-video-meta">
+                            <div>@(video.User.DisplayName ?? video.User.UserName)</div>
+                            <div>@video.ViewCount views • @video.CreatedAt.ToString("MMM dd")</div>
+                        </div>
+                    </div>
+                </a>
+            }
+        }
+        else
+        {
+            <p class="text-muted">No related videos found.</p>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function shareVideo() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '@Model.Title',
+                    text: '@Model.Description',
+                    url: window.location.href
+                });
+            } else {
+                navigator.clipboard.writeText(window.location.href);
+                alert('Link copied to clipboard!');
+            }
+        }
+
+        $(document).ready(function() {
+            // Like/Dislike functionality
+            $('#likeBtn, #dislikeBtn').click(function() {
+                var videoId = $(this).data('video-id');
+                var isLike = $(this).data('is-like');
+                var btn = $(this);
+                
+                $.post('@Url.Action("Like", "Video")', { videoId: videoId, isLike: isLike }, function(data) {
+                    $('#likeCount').text(data.likeCount);
+                    $('#dislikeCount').text(data.dislikeCount);
+                    
+                    if (isLike) {
+                        if (data.userLike) {
+                            $('#likeBtn').addClass('active');
+                            $('#dislikeBtn').removeClass('active');
+                        } else {
+                            $('#likeBtn').removeClass('active');
+                        }
+                    } else {
+                        if (data.userLike === false) {
+                            $('#dislikeBtn').addClass('active');
+                            $('#likeBtn').removeClass('active');
+                        } else {
+                            $('#dislikeBtn').removeClass('active');
+                        }
+                    }
+                });
+            });
+
+            // Subscribe functionality
+            $('#subscribeBtn').click(function() {
+                var channelId = $(this).data('channel-id');
+                var isSubscribed = $(this).data('subscribed');
+                var btn = $(this);
+                
+                if (isSubscribed) {
+                    $.post('@Url.Action("Unsubscribe", "Subscription")', { channelId: channelId }, function(data) {
+                        if (data.success) {
+                            btn.html('<i class="fas fa-bell-slash"></i> Subscribe').data('subscribed', false).removeClass('btn-danger').addClass('btn-primary');
+                            $('#subscriberCount').text(data.subscriberCount);
+                        }
+                    });
+                } else {
+                    $.post('@Url.Action("Subscribe", "Subscription")', { channelId: channelId }, function(data) {
+                        if (data.success) {
+                            btn.html('<i class="fas fa-bell"></i> Subscribed').data('subscribed', true).removeClass('btn-primary').addClass('btn-danger');
+                            $('#subscriberCount').text(data.subscriberCount);
+                        }
+                    });
+                }
+            });
+
+            // Add comment
+            $('#addCommentBtn').click(function() {
+                var videoId = $(this).data('video-id');
+                var content = $('#commentText').val();
+                
+                if (!content.trim()) {
+                    alert('Please enter a comment');
+                    return;
+                }
+                
+                $.post('@Url.Action("Add", "Comment")', { videoId: videoId, content: content }, function(data) {
+                    if (data.success) {
+                        $('#commentText').val('');
+                        location.reload();
+                    }
+                });
+            });
+
+            // Like comment
+            $('.like-comment').click(function() {
+                var commentId = $(this).data('comment-id');
+                var btn = $(this);
+                
+                $.post('@Url.Action("Like", "Comment")', { id: commentId }, function(data) {
+                    if (data.success) {
+                        btn.find('span').text(data.likeCount);
+                    }
+                });
+            });
+
+            // Delete comment
+            $('.delete-comment').click(function() {
+                if (!confirm('Are you sure you want to delete this comment?')) return;
+                
+                var commentId = $(this).data('comment-id');
+                var item = $(this).closest('[data-comment-id]');
+                
+                $.post('@Url.Action("Delete", "Comment")', { id: commentId }, function(data) {
+                    if (data.success) {
+                        item.fadeOut(300, function() { $(this).remove(); });
+                    }
+                });
+            });
+        });
+    </script>
+}
